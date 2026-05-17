@@ -1,5 +1,6 @@
 flask
 pymongo[srv]
+dnspython
 bcrypt
 Flask-Mail
 itsdangerous
