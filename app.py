@@ -728,12 +728,21 @@ def login():
         email    = request.form.get("email", "").strip()
         password = request.form.get("password", "").strip()
 
+        if not email or not password:
+            flash("Email and password are required.", "danger")
+            return redirect("/login")
+
         db = get_db()
         if db is None:
             flash("Database connection error", "danger")
             return redirect("/login")
 
-        user = db.users.find_one({"email": email})
+        try:
+            user = db.users.find_one({"email": email})
+        except Exception as e:
+            print(f"Login DB query error: {e}")
+            flash("Database query error. Please try again.", "danger")
+            return redirect("/login")
         if not user:
             flash("No account found with that email.", "danger")
             return redirect("/login")
@@ -752,7 +761,10 @@ def login():
             valid = (password == stored_pw)
             if valid:
                 new_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-                db.users.update_one({"_id": user["_id"]}, {"$set": {"password": new_hash}})
+                try:
+                    db.users.update_one({"_id": user["_id"]}, {"$set": {"password": new_hash}})
+                except Exception as e:
+                    print(f"Password migration update error: {e}")
 
         if not valid:
             flash("Incorrect password. Please try again.", "danger")
@@ -2356,6 +2368,12 @@ def trending_page():
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template("user/404.html"), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    print(f"Unhandled server error: {e}")
+    return render_template("user/404.html"), 500
 
 
 # ================= HOME CHATBOT (for non-logged-in users on home page) =================
